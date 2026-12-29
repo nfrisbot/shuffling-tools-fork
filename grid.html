@@ -55,6 +55,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 #ring circle{stroke-dasharray:100;stroke-width:2.500;stroke-linecap:butt}
 #bar #ring.on{visibility:visible}#ring.on circle{animation:drain var(--show) linear forwards}
 @keyframes drain{to{stroke-dashoffset:100}}
+#merge{flex:none;min-height:60px;display:grid;place-items:center}
+#merge svg{width:60px;height:36px}
 #new.due{background:#fff;color:var(--bg)}
 </style>
 <div id="set">
@@ -63,6 +65,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   <div class="step"><button data-k="cards" data-d="-1" aria-label="Fewer cards">−</button><label><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="11" height="15" rx="2"/><path d="M7.500 3.500H18a2 2 0 0 1 2 2V18"/></svg><input id="cards" type="button" aria-label="Cards"></label><button data-k="cards" data-d="1" aria-label="More cards">+</button></div>
 </div>
 <div id="grid"></div>
+<button id="merge" aria-label="Interleave these with another pile"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 12h11M9 8l4 4-4 4M20 21h18"/><rect x="21" y="5" width="4" height="13" rx="1"/><rect x="27" y="12" width="4" height="6" rx="1"/><rect x="33" y="9" width="4" height="9" rx="1"/></svg></button>
+<a id="interleave" href="interleave.html" hidden></a>
 <div id="bar">
   <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg><svg id="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21.500" pathLength="100"/></svg></button>
   <button id="one" aria-label="Draw 1">1</button>
@@ -176,7 +180,7 @@ function rotate(by){turn=(turn+by)%4;try{localStorage.setItem(TURN,turn)}catch{}
 
 function draw(){
   const nth=new Map(s.drawn.map((i,n)=>[i,n])), added=new Set(s.added), off=new Set(s.off), size=total();
-  $('cards').value=size;
+  $('cards').value=size;$('merge').hidden=left()>0;
   $('grid').style.gridTemplate=`repeat(${s.rows},minmax(0,1fr))/repeat(${s.cols},minmax(0,1fr))`;
   // thin the bars just enough for the tallest pile to fit its cell
   const room=($('grid').clientHeight-8*(s.rows-1))/s.rows-16, unit=Math.min(21,room/Math.max(Math.ceil(size/s.piles.length),...s.piles.map(p=>p.length)));
@@ -236,6 +240,8 @@ $('undo').onclick=e=>{
   t=s.turnNo===n?e.timeStamp:-1e9;   // undoing part of an action leaves it open to add to
   draw();
 };
+// Interleave opens with these cards as its first pile.
+$('merge').onclick=()=>{location.href=$('interleave').href+'?cards='+total()};
 // More or fewer cards never disturb the piles. Another number of rows or columns needs a new deal.
 function set(e,k,v){
   v=Math.min(LIM[k],Math.max(1,Math.round(v)||1));

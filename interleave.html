@@ -259,6 +259,9 @@ $('view').onclick=async()=>{
 document.addEventListener('fullscreenchange',()=>{lay();icon();draw()});
 
 try{const k=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(k?.n)&&k.n.length>1&&k.n.length<=MOST&&(k.setup||Array.isArray(k.rows)))s=k}catch{}
+// Grid sends its card count in the address. It is used once and then taken out, so reloading keeps the work done since.
+const came=+location.search.match(/[?&]cards=(\d+)/)?.[1];
+if(came){past.push(s);s={n:[came,0],rows:null,page:0,setup:true,first:null};history.replaceState(null,'',location.href.replace(/[?&]cards=\d+/,''))}
 draw();
 }
 </script>
