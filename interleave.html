@@ -259,7 +259,7 @@ $('view').onclick=async()=>{
 document.addEventListener('fullscreenchange',()=>{lay();icon();draw()});
 
 try{const k=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(k?.n)&&k.n.length>1&&k.n.length<=MOST&&(k.setup||Array.isArray(k.rows)))s=k}catch{}
-// Grid and Deal send their card counts in the address. They are used once and then taken out, so reloading keeps the work done since.
+// Grid and Radix send their card counts in the address. They are used once and then taken out, so reloading keeps the work done since.
 const came=location.search.match(/[?&]cards=([\d,]+)/)?.[1].split(',').map(Number);
 if(came){past.push(s);s={n:came.length>1?came:[...came,0],rows:null,page:0,setup:true,first:null};history.replaceState(null,'',location.href.replace(/[?&]cards=[\d,]+/,''))}
 draw();
