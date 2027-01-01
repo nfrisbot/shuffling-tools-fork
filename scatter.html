@@ -33,6 +33,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 .cell button{flex:none;width:var(--tag);height:var(--tag);min-height:0;padding:0;border-radius:calc(var(--tag)/5);background:#fff;color:var(--bg);font-size:calc(var(--tag)*.62);font-weight:700;line-height:1}
 .second .cell button{background:#7cc4ff}   /* the second deal, in blue */
 .cell p{margin:0;font-size:28px;font-weight:600;line-height:1.3;text-align:center}
+#note{flex:none;margin:0;font-size:18px;font-weight:600;line-height:1.35;text-align:center;white-space:pre-line}
 .cell b{font-size:36px;line-height:1}
 #bar{flex:none;display:flex;gap:8px}
 #bar button{flex:0 0 52px;min-height:72px;padding:0;font-size:34px;font-weight:700;display:grid;place-items:center}
@@ -42,10 +43,11 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 </style>
 <div id="set">
   <div class="step"><button data-k="rows" data-d="-1" aria-label="Fewer rows">−</button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg><button data-k="rows" data-d="1" aria-label="More rows">+</button></div>
-  <div class="step"><button data-k="cols" data-d="-1" aria-label="Fewer columns">−</button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M12 3v18M19 3v18"/></svg><button data-k="cols" data-d="1" aria-label="More columns">+</button></div>
+  <div class="step"><button data-k="k" data-d="-1" aria-label="Fewer piles">−</button><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="6" height="8" rx="1"/><rect x="14" y="3" width="6" height="8" rx="1"/><rect x="4" y="13" width="6" height="8" rx="1"/><rect x="14" y="13" width="6" height="8" rx="1"/></svg><button data-k="k" data-d="1" aria-label="More piles">+</button></div>
   <div id="count"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="11" height="15" rx="2"/><path d="M7.500 3.500H18a2 2 0 0 1 2 2V18"/></svg><span id="n" aria-label="Cards dealt"></span></div>
 </div>
 <div id="grid"></div>
+<p id="note"></p>
 <div id="bar">
   <button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg></button>
   <button id="next" class="wide"></button>
@@ -57,10 +59,11 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 <a id="interleave" href="interleave.html" hidden></a>
 <script>
 {
-const $=i=>document.getElementById(i), KEY='draw-deal-1', TURN='draw-grid-turn', LIM={rows:[1,6],cols:[3,6]};
+const $=i=>document.getElementById(i), KEY='draw-scatter-2', TURN='draw-grid-turn';
 // With k piles, a batch is up to k*k cards. Each card gets its own random label below k*k, and two deals sort the batch by label:
 // the first by label % k, the second by the rest. Labels never repeat, so every order of the batch is equally likely.
-// step: 0 first deal, 1 stack, 2 second deal, 3 stack. at: cards dealt before the ones on show. n: cards in the batch, k*k until they run out.
+// step: 0 first deal, 1 stack, 2 second deal, 3 stack.
+// at: cards dealt before the ones on show. n: cards in the batch, k*k until they run out.
 // done: the sizes of the batches before this one.
 let s, past=[];
 // whole number, uniform in 0..n-1
@@ -69,20 +72,28 @@ function rnd(n){
   do crypto.getRandomValues(a);while(a[0]>=top);
   return a[0]%n;
 }
+// Rows are as even as they can be, the longer ones first, and at most 6 piles long.
+const first=(p,rows,k)=>{const n=Math.floor(k/rows), long=k%rows*(n+1);return p<long?p%(n+1)===0:(p-long)%n===0};
+// One step more or fewer of either, or null at the limits. The other one gives way where it has to.
+function step(rows,k,what,d,least){
+  if(what==='rows'){rows+=d;if(rows<1||rows>6)return null;k=Math.min(6*rows,Math.max(rows,k))}
+  else{k+=d;if(k<least||k>36)return null;rows=Math.max(Math.ceil(k/6),Math.min(rows,k))}
+  return k<least?null:{rows,k};
+}
 
-function fresh(rows,cols,done){
-  const n=(rows*cols)**2, label=[...Array(n).keys()];
+function fresh(rows,k,done){
+  const n=k*k, label=[...Array(n).keys()];
   for(let i=n-1;i>0;i--){const j=rnd(i+1);[label[i],label[j]]=[label[j],label[i]]}
-  return{rows,cols,label,n,step:0,at:0,done};
+  return{rows,k,label,n,step:0,at:0,done};
 }
 const go=to=>{past.push(s);s={...s,...to};draw()};
 const dealing=()=>s.step%2===0;
 // Which pile each card goes on. The first deal leaves each pile with its latest card on top, and stacking puts the last pile on top.
 function piles(){
-  const k=s.rows*s.cols, first=s.label.slice(0,s.n).map(x=>x%k);
-  if(!s.step)return first;
+  const k=s.k, ones=s.label.slice(0,s.n).map(x=>x%k);
+  if(!s.step)return ones;
   const heap=Array.from({length:k},()=>[]);
-  first.forEach((p,card)=>heap[p].unshift(card));
+  ones.forEach((p,card)=>heap[p].unshift(card));
   return heap.reverse().flat().map(card=>Math.floor(s.label[card]/k));
 }
 
@@ -97,19 +108,25 @@ function lay(){
 function rotate(by){turn=(turn+by)%4;try{localStorage.setItem(TURN,turn)}catch{}lay();draw();icon()}
 
 
-const ONE='<div class="cell" style="grid-area:1/1/-1/-1"><p>Combine however you like.</p></div>';
+const DONE='<div class="cell" style="grid-area:1/1/-1/-1"><p>Combine however you like.</p></div>';
 const NEXT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg>';
 function draw(){
-  const k=s.rows*s.cols, on=dealing(), show=on?piles().slice(s.at,Math.min(s.at+5,s.n)):[], full=s.n===k*k;
+  const k=s.k, on=dealing(), show=on?piles().slice(s.at,Math.min(s.at+5,s.n)):[], full=s.n===k*k;
   $('n').textContent=s.done.reduce((a,b)=>a+b,0)+(on?s.at+show.length:s.n);
   for(const b of $('set').querySelectorAll('button')){
-    const v=s[b.dataset.k]+ +b.dataset.d, [lo,hi]=LIM[b.dataset.k];
-    b.disabled=s.step>0||s.at>0||v<lo||v>hi;
+    b.disabled=s.step>0||s.at>0||!step(s.rows,k,b.dataset.k,+b.dataset.d,3);
   }
-  $('grid').style.gridTemplate=`repeat(${s.rows},1fr)/repeat(${s.cols},1fr)`;
+  // full: this batch took all the cards it can, so there may be more. Batches are never stacked together, only interleaved.
+  $('note').textContent=[
+    full&&s.step===1&&'Any cards left over? Start over with more piles. Or set them aside for another deck, but then neither deck can be merged, only Interleaved.',
+    full&&s.step===3&&'Any cards left over? Tap the + card to scatter them into another deck.',
+    s.step===3&&s.done.length>0&&'Then don\'t merge this deck with any other, only Interleave.',
+  ].filter(Boolean).join('\n');
+  $('note').hidden=!$('note').textContent;
+  $('grid').style.gridTemplate=`repeat(${s.rows},1fr)/repeat(${Math.ceil(k/s.rows)},1fr)`;
   $('grid').className=s.step===2?'second':'';
   // first stacking: the order to put the piles on top of each other. After the second deal, any order will do.
-  $('grid').innerHTML=s.step===3?ONE:Array.from({length:k},(_,p)=>`<div class="cell">${on?show.map((q,i)=>q===p?`<button data-i="${i}">${i+1}</button>`:'').join(''):`<b>${p+1}</b>`}</div>`).join('');
+  $('grid').innerHTML=s.step===3?DONE:Array.from({length:k},(_,p)=>`<div class="cell"${first(p,s.rows,k)?' style="grid-column-start:1"':''}>${on?show.map((q,i)=>q===p?`<button data-i="${i}">${i+1}</button>`:'').join(''):`<b>${p+1}</b>`}</div>`).join('');
   const c=$('grid').firstChild, w=c.clientWidth-6, h=c.clientHeight-6, most=Math.max(1,...Array.from({length:k},(_,p)=>show.filter(q=>q===p).length));
   let tag=56;while(tag>12&&Math.floor(w/(tag+6))*Math.floor(h/(tag+6))<most)tag--;
   $('grid').style.setProperty('--tag',tag+'px');
@@ -124,11 +141,11 @@ function draw(){
 $('next').onclick=()=>go(dealing()&&s.at+5<s.n?{at:s.at+5}:{step:s.step+1,at:0});
 // The cards have run out: tap the last number that got one.
 $('grid').onclick=e=>{const i=e.target.dataset.i;if(i&&!s.step)go({n:s.at+ +i+1,step:1,at:0})};
-$('more').onclick=()=>go(fresh(s.rows,s.cols,[...s.done,s.n]));
+$('more').onclick=()=>go(fresh(s.rows,s.k,[...s.done,s.n]));
 $('merge').onclick=()=>{location.href=$('interleave').href+'?cards='+[...s.done,s.n]};
-$('new').onclick=()=>go(fresh(s.rows,s.cols,[]));
+$('new').onclick=()=>go(fresh(s.rows,s.k,[]));
 $('back').onclick=()=>{s=past.pop();draw()};
-$('set').onclick=e=>{const b=e.target.closest('button');if(b){const v={rows:s.rows,cols:s.cols};v[b.dataset.k]+= +b.dataset.d;go(fresh(v.rows,v.cols,s.done))}};
+$('set').onclick=e=>{const b=e.target.closest('button');if(b){const to=step(s.rows,s.k,b.dataset.k,+b.dataset.d,3);go(fresh(to.rows,to.k,s.done))}};
 addEventListener('resize',()=>{lay();draw()});
 
 // full screen needs a tap to start; the back gesture or Esc also ends it
@@ -152,7 +169,7 @@ $('view').onclick=async()=>{
 document.addEventListener('fullscreenchange',()=>{lay();draw();icon()});
 
 try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
-s||=fresh(2,5,[]);
+s||=fresh(2,10,[]);
 lay();icon();draw();
 }
 </script>
