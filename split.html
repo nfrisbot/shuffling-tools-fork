@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Split</title>
+<style>
+:root{color-scheme:dark;--bg:#1b1424;--cell:#2e2239;--card:#6d5a7e;--ink:#fff;--soft:#c9bdd1}
+*{box-sizing:border-box;min-width:0}
+:root{--pt:env(safe-area-inset-top,0px);--pr:env(safe-area-inset-right,0px);--pb:env(safe-area-inset-bottom,0px);--pl:env(safe-area-inset-left,0px);--t:var(--pt);--r:var(--pr);--b:var(--pb);--l:var(--pl)}
+[data-turn="1"]{--t:var(--pr);--r:var(--pb);--b:var(--pl);--l:var(--pt)}
+[data-turn="2"]{--t:var(--pb);--r:var(--pl);--b:var(--pt);--l:var(--pr)}
+[data-turn="3"]{--t:var(--pl);--r:var(--pt);--b:var(--pr);--l:var(--pb)}
+html{background:var(--bg);overflow:hidden}body{position:fixed;top:0;left:0;transform-origin:0 0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;display:flex;flex-direction:column;gap:10px;padding:calc(12px + var(--t)) calc(12px + var(--r)) calc(12px + var(--b)) calc(12px + var(--l))}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--cell);border:0;border-radius:12px;min-height:48px;padding:0 14px;cursor:pointer}
+button:disabled{opacity:.35}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<style>
+#set{flex:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.step{--w:min(48px,11vw);display:grid;grid-template-columns:var(--w) 28px var(--w);justify-items:center;align-items:center}
+.step button{width:100%;min-height:60px;padding:0;font-size:24px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.step svg,#count svg{width:22px;height:22px;color:var(--soft)}
+#count{display:flex;align-items:center;gap:6px;font-size:28px;font-weight:700}
+#n{min-width:2ch;text-align:right}
+#grid{flex:1;min-height:0;display:grid;gap:8px}
+.cell{background:var(--cell);border-radius:10px;padding:6px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:6px;overflow:hidden}
+.cell button{flex:none;width:var(--tag);height:var(--tag);min-height:0;padding:0;border-radius:calc(var(--tag)/5);background:#fff;color:var(--bg);font-size:calc(var(--tag)*.62);font-weight:700;line-height:1}
+.cell:has(p){flex-flow:column;gap:16px}
+.cell p{margin:0;font-size:24px;font-weight:600;line-height:1.3;text-align:center}
+#bar{flex:none;display:flex;gap:8px}
+#bar button{flex:0 0 52px;min-height:72px;padding:0;font-size:34px;font-weight:700;display:grid;place-items:center}
+#bar .wide{flex:1}#bar .due{background:#fff;color:var(--bg)}
+#bar svg{width:28px;height:28px}#bar .wide svg{width:56px;height:34px}
+#view [class]{display:none}#view[data-next=in] .in,#view[data-next=out] .out{display:inline}#view{touch-action:none}#bar #view svg{width:36px;height:36px}
+</style>
+<div id="set">
+  <div class="step"><button data-k="rows" data-d="-1" aria-label="Fewer rows">−</button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg><button data-k="rows" data-d="1" aria-label="More rows">+</button></div>
+  <div class="step"><button data-k="k" data-d="-1" aria-label="Fewer piles">−</button><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="6" height="8" rx="1"/><rect x="14" y="3" width="6" height="8" rx="1"/><rect x="4" y="13" width="6" height="8" rx="1"/><rect x="14" y="13" width="6" height="8" rx="1"/></svg><button data-k="k" data-d="1" aria-label="More piles">+</button></div>
+  <div id="count"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="11" height="15" rx="2"/><path d="M7.500 3.500H18a2 2 0 0 1 2 2V18"/></svg><span id="n" aria-label="Cards dealt"></span></div>
+</div>
+<div id="grid"></div>
+<div id="bar">
+  <button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button id="next" class="wide" aria-label="Next 5">5</button>
+  <button id="merge" class="wide due" aria-label="Interleave"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 12h11M9 8l4 4-4 4M20 21h18"/><rect x="21" y="5" width="4" height="13" rx="1"/><rect x="27" y="12" width="4" height="6" rx="1"/><rect x="33" y="9" width="4" height="9" rx="1"/></svg></button>
+  <button id="view"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="in" d="M3 9V3h6M23 3h6v6M29 23v6h-6M9 29H3v-6"/><path class="out" d="M9 3v6H3M29 9h-6V3M23 29v-6h6M3 23h6v6"/><rect class="in out" x="12.500" y="10.500" width="7" height="11" rx="1.500" transform="rotate(45 16 16)"/></svg></button>
+  <button id="new" aria-label="Start over"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.500-5.800L20 8.500M20 3v5.500h-5.500"/></svg></button>
+</div>
+<a id="interleave" href="interleave.html" hidden></a>
+<script>
+{
+const $=i=>document.getElementById(i), KEY='draw-split-1', TURN='draw-grid-turn';
+// Each card goes on a pile picked at random, whatever the others did. So every pile is a random fragment of the cards,
+// and once each has been shuffled into one pile, those can be merged in any order.
+// to: the pile for each card so far. It only ever grows, so going back shows the same piles again.
+// at: cards dealt before the ones on show. n: how many cards there were, once they have run out.
+let s, past=[];
+// whole number, uniform in 0..n-1
+function rnd(n){
+  const top=2**32-2**32%n, a=new Uint32Array(1);
+  do crypto.getRandomValues(a);while(a[0]>=top);
+  return a[0]%n;
+}
+// Rows are as even as they can be, the longer ones first, and at most 6 piles long.
+const first=(p,rows,k)=>{const n=Math.floor(k/rows), long=k%rows*(n+1);return p<long?p%(n+1)===0:(p-long)%n===0};
+// One step more or fewer of either, or null at the limits. The other one gives way where it has to.
+function step(rows,k,what,d,least){
+  if(what==='rows'){rows+=d;if(rows<1||rows>6)return null;k=Math.min(6*rows,Math.max(rows,k))}
+  else{k+=d;if(k<least||k>36)return null;rows=Math.max(Math.ceil(k/6),Math.min(rows,k))}
+  return k<least?null:{rows,k};
+}
+
+const fresh=(rows,k)=>({rows,k,to:[],at:0,n:null});
+const go=to=>{past.push(s);s={...s,...to};draw()};
+
+// turn: quarter turns clockwise, 0 to 3. The whole page is turned, whatever the phone's own auto-rotate does.
+let turn=0;try{turn=(+localStorage.getItem(TURN)||0)%4}catch{}
+function lay(){
+  const w=innerWidth, h=innerHeight, b=document.body, side=turn%2;
+  document.documentElement.dataset.turn=turn;
+  b.style.width=(side?h:w)+'px';b.style.height=(side?w:h)+'px';
+  b.style.transform=['none',`translate(${w}px,0) rotate(90deg)`,`translate(${w}px,${h}px) rotate(180deg)`,`translate(0,${h}px) rotate(270deg)`][turn];
+}
+function rotate(by){turn=(turn+by)%4;try{localStorage.setItem(TURN,turn)}catch{}lay();draw();icon()}
+
+
+const DONE=`<div class="cell" style="grid-area:1/1/-1/-1"><p>Shuffle each fragment, by hand or with Scatter.</p><p>Merge or cut piles however you like, but don't merge the Draw pile, or any that Scatter says not to.</p></div>`;
+function draw(){
+  const k=s.k, end=s.n!==null;
+  while(s.to.length<s.at+5)s.to.push(rnd(k));
+  const show=s.to.slice(s.at,s.at+5);
+  $('n').textContent=end?s.n:s.at+5;
+  for(const b of $('set').querySelectorAll('button'))b.disabled=end||s.at>0||!step(s.rows,k,b.dataset.k,+b.dataset.d,2);
+  $('grid').style.gridTemplate=`repeat(${s.rows},1fr)/repeat(${Math.ceil(k/s.rows)},1fr)`;
+  $('grid').innerHTML=end?DONE:Array.from({length:k},(_,p)=>`<div class="cell"${first(p,s.rows,k)?' style="grid-column-start:1"':''}>${show.map((q,i)=>q===p?`<button data-i="${i}">${i+1}</button>`:'').join('')}</div>`).join('');
+  const c=$('grid').firstChild, w=c.clientWidth-6, h=c.clientHeight-6, most=Math.max(...show.map(p=>show.filter(q=>q===p).length));
+  let tag=56;while(tag>12&&Math.floor(w/(tag+6))*Math.floor(h/(tag+6))<most)tag--;
+  $('grid').style.setProperty('--tag',tag+'px');
+  $('next').hidden=end;$('merge').hidden=!end;
+  $('back').disabled=!past.length;
+  try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}
+}
+
+$('next').onclick=()=>go({at:s.at+5});
+// The cards have run out: tap the last number that got one.
+$('grid').onclick=e=>{const i=e.target.dataset.i;if(i)go({n:s.at+ +i+1})};
+$('merge').onclick=()=>{location.href=$('interleave').href+'?cards='+s.n};
+$('new').onclick=()=>go(fresh(s.rows,s.k));
+$('back').onclick=()=>{s=past.pop();draw()};
+$('set').onclick=e=>{const b=e.target.closest('button');if(b){const to=step(s.rows,s.k,b.dataset.k,+b.dataset.d,2);go(fresh(to.rows,to.k))}};
+addEventListener('resize',()=>{lay();draw()});
+
+// full screen needs a tap to start; the back gesture or Esc also ends it
+const isFull=()=>!!document.fullscreenElement;
+// One button: a tap goes in and out of full screen, a hold turns the page, a quarter for each half second or so.
+// The turn is kept when the phone drops out of full screen, so one tap puts everything back.
+function icon(){
+  $('view').dataset.next=isFull()?'out':'in';
+  $('view').setAttribute('aria-label',(isFull()?'Leave full screen':'Full screen')+'. Hold to turn the page');
+}
+let hold=0, spun=false;
+const spin=()=>{spun=true;rotate(1);hold=setTimeout(spin,800)};
+$('view').onpointerdown=e=>{spun=false;clearTimeout(hold);hold=setTimeout(spin,500);try{$('view').setPointerCapture(e.pointerId)}catch{}};
+$('view').onpointerup=$('view').onpointercancel=()=>clearTimeout(hold);
+$('view').oncontextmenu=e=>e.preventDefault();
+$('view').onclick=async()=>{
+  if(spun){spun=false;return}
+  try{await(isFull()?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'}))}
+  catch{}
+};
+document.addEventListener('fullscreenchange',()=>{lay();draw();icon()});
+
+try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
+s||=fresh(1,3);
+lay();icon();draw();
+}
+</script>
+</body>
+</html>
