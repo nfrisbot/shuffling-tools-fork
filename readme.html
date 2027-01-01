@@ -17,7 +17,12 @@ li{margin:.7em 0}
 <ol>
 <li><b>Shuffle the discard pile.</b> Grid shuffles as you draw, so you only shuffle as much as you need, a little at a time. But you have to pick cards out of the middle of piles. Scatter does all the work up front in one big batch, but you only ever move the top card.
 <ul>
-<li><b><a href="scatter.html">Scatter</a>:</b> Deal the discards twice, always from the top. Hold them face down and put each card on the pile showing its number, tapping 5 for the next five. When you run out, tap the last number you used. Stack the piles in the order shown, 1 at the bottom, then do it all once more. That last time, stack them in any order, then tap the white button to go on to Interleave. With <i>k</i> piles, up to <i>k</i>² cards are shuffled into a deck together. Any more cards repeat the process, yielding an additional shuffled pile.</li>
+<li><b><a href="scatter.html">Scatter</a>:</b> Hold the discards face down and deal them from the top, putting each card on the pile showing its number. Tap 5 for the next five. When you run out, tap the last number you used and choose a path.
+<ul>
+<li><b>Solo:</b> Stack the piles in the order shown, 1 at the bottom, and deal once more. Then combine the piles arbitrarily.</li>
+<li><b>Co-op:</b> Share out the piles for everyone to shuffle well, then combine them arbitrarily.</li>
+</ul>
+Then tap the white button to go on to Interleave. With <i>k</i> piles, up to <i>k</i>² cards are shuffled into a deck together. Any more cards repeat the process, yielding an additional shuffled pile.</li>
 <li><b><a href="grid.html">Grid</a>:</b> Deal the discards face down into a grid of piles, left to right and top to bottom, counting as you go. Set the page to the same grid and card count. Keep tapping 5. Each time, take the marked cards in number order and stack them face down, until the grid is empty. Then tap the button under the grid to go on to Interleave.
 <p>If the piles are hard to pick up, set each one on a ring cut from a toilet paper tube, so the edges stick out all round. Or deal onto a folded towel: pressing down next to a pile tips its edge up.</p></li>
 </ul></li>
@@ -27,6 +32,6 @@ li{margin:.7em 0}
 <p>Grid and Interleave follow the same rule: pick the next card uniformly from all the cards that remain. That makes every final order equally likely.</p>
 <p><b>Interleave:</b> each pile is already uniformly shuffled, so the cards within a pile are interchangeable, and simply taking the top one adds no bias. Only the choice of pile has to be random, weighted by how many cards each has left.</p>
 <p><b>Grid:</b> the discards aren't shuffled, so the cards within a pile aren't interchangeable. The depth has to be random too, not just the pile.</p>
-<p><b>Scatter:</b> give each card a different random number below <i>k</i>², where <i>k</i> is the number of piles, then sort the cards by number. That takes two deals, because each deal can only sort by one base-<i>k</i> digit. With 10 piles, the numbers run from 00 to 99: the first deal sorts by the ones digit, the second by the tens.</p>
+<p><b>Scatter:</b> give each card a different random number below <i>k</i>², where <i>k</i> is the number of piles, then sort the cards by number. That takes two deals, because each deal can only sort by one base-<i>k</i> digit. With 10 piles, the numbers run from 00 to 99: the first deal sorts by the ones digit, the second by the tens. Co-op replaces the second deal with shuffling by hand, so it's only as fair as those shuffles.</p>
 </body>
 </html>
