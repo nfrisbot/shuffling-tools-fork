@@ -61,7 +61,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 </style>
 <div id="set">
   <div class="step"><button data-k="rows" data-d="-1" aria-label="Fewer rows">−</button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg><button data-k="rows" data-d="1" aria-label="More rows">+</button></div>
-  <div class="step"><button data-k="cols" data-d="-1" aria-label="Fewer columns">−</button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M12 3v18M19 3v18"/></svg><button data-k="cols" data-d="1" aria-label="More columns">+</button></div>
+  <div class="step"><button data-k="piles" data-d="-1" aria-label="Fewer piles">−</button><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="6" height="8" rx="1"/><rect x="14" y="3" width="6" height="8" rx="1"/><rect x="4" y="13" width="6" height="8" rx="1"/><rect x="14" y="13" width="6" height="8" rx="1"/></svg><button data-k="piles" data-d="1" aria-label="More piles">+</button></div>
   <div class="step"><button data-k="cards" data-d="-1" aria-label="Fewer cards">−</button><label><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="11" height="15" rx="2"/><path d="M7.500 3.500H18a2 2 0 0 1 2 2V18"/></svg><input id="cards" type="button" aria-label="Cards"></label><button data-k="cards" data-d="1" aria-label="More cards">+</button></div>
 </div>
 <div id="grid"></div>
@@ -87,10 +87,10 @@ input.editing{position:relative;z-index:1;outline:3px solid #fff;outline-offset:
 <div id="pad" hidden></div>
 <script>
 {
-const $=i=>document.getElementById(i), KEY='draw-grid-5', TURN='draw-grid-turn', /* 9999 only stops a typing slip from freezing the phone */ LIM={rows:6,cols:6,cards:9999};
+const $=i=>document.getElementById(i), KEY='draw-grid-5', TURN='draw-grid-turn', MOST=9999;   // only stops a typing slip from freezing the phone
 // piles: the cards on the table, top card first. drawn, added, off: what the latest action marked, still shown in place.
 // gone: cards drawn before that. next: the next new card's name. fresh: a full, untouched layout. turnNo: which action this is.
-let s={rows:2,cols:3,piles:[],drawn:[],added:[],off:[],gone:0,next:0,fresh:true,turnNo:0}, past=[];
+let s={rows:2,piles:[],drawn:[],added:[],off:[],gone:0,next:0,fresh:true,turnNo:0}, past=[];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s,past}))}catch{}};
 const keep=()=>{past.push(structuredClone(s));past=past.slice(-40)};
 
@@ -133,9 +133,18 @@ function rnd(n){
   do crypto.getRandomValues(a);while(a[0]>=top);
   return a[0]%n;
 }
+// Rows are as even as they can be, the longer ones first, and at most 6 piles long.
+const first=(p,rows,k)=>{const n=Math.floor(k/rows), long=k%rows*(n+1);return p<long?p%(n+1)===0:(p-long)%n===0};
+// One step more or fewer of either, or null at the limits. The other one gives way where it has to.
+function step(rows,k,what,d,least){
+  if(what==='rows'){rows+=d;if(rows<1||rows>6)return null;k=Math.min(6*rows,Math.max(rows,k))}
+  else{k+=d;if(k<least||k>36)return null;rows=Math.max(Math.ceil(k/6),Math.min(rows,k))}
+  return k<least?null:{rows,k};
+}
+
 // Deal one card to a pile, top row first, left to right, then round again on top.
-function fill(n){
-  const piles=Array.from({length:s.rows*s.cols},()=>[]);
+function fill(n,k=s.piles.length){
+  const piles=Array.from({length:k},()=>[]);
   for(let i=0;i<n;i++)piles[i%piles.length].unshift(i);
   Object.assign(s,{piles,drawn:[],added:[],off:[],gone:0,next:n,fresh:true});
 }
@@ -181,7 +190,7 @@ function rotate(by){turn=(turn+by)%4;try{localStorage.setItem(TURN,turn)}catch{}
 function draw(){
   const nth=new Map(s.drawn.map((i,n)=>[i,n])), added=new Set(s.added), off=new Set(s.off), size=total();
   $('cards').value=size;$('merge').hidden=left()>0;
-  $('grid').style.gridTemplate=`repeat(${s.rows},minmax(0,1fr))/repeat(${s.cols},minmax(0,1fr))`;
+  $('grid').style.gridTemplate=`repeat(${s.rows},minmax(0,1fr))/repeat(${Math.ceil(s.piles.length/s.rows)},minmax(0,1fr))`;
   // thin the bars just enough for the tallest pile to fit its cell
   const room=($('grid').clientHeight-8*(s.rows-1))/s.rows-16, unit=Math.min(21,room/Math.max(Math.ceil(size/s.piles.length),...s.piles.map(p=>p.length)));
   $('grid').style.setProperty('--bar',unit*.76+'px');$('grid').style.setProperty('--gap',unit*.24+'px');
@@ -189,7 +198,7 @@ function draw(){
   $('cards').style.fontSize=size>999?'18px':size>99?'22px':'';
   $('grid').replaceChildren(...s.piles.map((p,c)=>{
     const d=document.createElement('div'), pile=document.createElement('div'), say=[];
-    d.className='cell'+(p.length?'':' none');pile.className='pile';
+    d.className='cell'+(p.length?'':' none');if(first(c,s.rows,s.piles.length))d.style.gridColumnStart=1;pile.className='pile';
     p.forEach((i,n)=>{
       const x=document.createElement('i'), spot=`card ${n+1} from the top`;
       if(nth.has(i)){
@@ -200,12 +209,15 @@ function draw(){
       pile.append(x);
     });
     d.append(pile);d.setAttribute('role','img');
-    d.setAttribute('aria-label',`Row ${Math.floor(c/s.cols)+1}, column ${c%s.cols+1}: ${say.join(', ')||p.length+' cards'}`);
+    d.setAttribute('aria-label',`Pile ${c+1}: ${say.join(', ')||p.length+' cards'}`);
     return d;
   }));
   $('one').disabled=$('five').disabled=!left();
   $('undo').disabled=!past.length;$('new').disabled=s.fresh;
-  document.querySelector('[data-k=cards][data-d="-1"]').disabled=!left()||size<2;
+  for(const b of $('set').querySelectorAll('button')){
+    const {k,d}=b.dataset;
+    b.disabled=k==='cards'?d<0&&(!left()||size<2):!step(s.rows,s.piles.length,k,+d,1);
+  }
   $('new').classList.toggle('due',!left());
   pad.paint();save();clearLater();
 }
@@ -242,16 +254,20 @@ $('undo').onclick=e=>{
 };
 // Interleave opens with these cards as its first pile.
 $('merge').onclick=()=>{location.href=$('interleave').href+'?cards='+total()};
-// More or fewer cards never disturb the piles. Another number of rows or columns needs a new deal.
-function set(e,k,v){
-  v=Math.min(LIM[k],Math.max(1,Math.round(v)||1));
-  const d=v-(k==='cards'?total():s[k]);
-  if(!d)return draw();
-  if(k==='cards')return act(e,d>0?add:remove,Math.abs(d));
-  keep();const n=total();s[k]=v;fill(n);t=-1e9;draw();
+// More or fewer cards never disturb the piles.
+function cards(e,n){
+  const d=Math.min(MOST,Math.max(1,n))-total();
+  if(d)act(e,d>0?add:remove,Math.abs(d));else draw();
 }
-$('set').onclick=e=>{const b=e.target.closest('button');if(b){const k=b.dataset.k;set(e,k,(k==='cards'?total():s[k])+ +b.dataset.d)}};
-$('cards').onchange=e=>set(e,'cards',+e.target.value);
+$('cards').onchange=e=>cards(e,+e.target.value);
+$('set').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const {k,d}=b.dataset;
+  if(k==='cards')return cards(e,total()+ +d);
+  // another number of rows or piles needs a new deal
+  const to=step(s.rows,s.piles.length,k,+d,1), n=total();
+  keep();s.rows=to.rows;fill(n,to.k);t=-1e9;draw();
+};
 pad.on($('set'));
 
 addEventListener('resize',()=>{lay();draw();pad.place()});
@@ -276,12 +292,12 @@ $('view').onclick=async()=>{
 };
 document.addEventListener('fullscreenchange',()=>{lay();draw();icon()});
 
-const ok=k=>k&&k.rows>=1&&k.rows<=LIM.rows&&k.cols>=1&&k.cols<=LIM.cols&&Array.isArray(k.piles)&&k.piles.length===k.rows*k.cols&&[k.drawn,k.added,k.off].every(Array.isArray);
+const ok=k=>k&&k.rows>=1&&Array.isArray(k.piles)&&k.piles.length>=k.rows&&k.piles.length<=6*k.rows&&[k.drawn,k.added,k.off].every(Array.isArray);
 function boot(d){
   lay();icon();
   let k=d?.s?d:null;
   if(!k)try{k=JSON.parse(localStorage.getItem(KEY))}catch{}
-  if(ok(k?.s)){s={added:0,...k.s};past=(k.past||[]).filter(ok)}else fill(10);
+  if(ok(k?.s)){s={added:0,...k.s};past=(k.past||[]).filter(ok)}else fill(10,6);
   draw();
 }
 const hot=window.claude?.hot;
