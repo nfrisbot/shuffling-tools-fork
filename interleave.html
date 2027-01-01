@@ -35,7 +35,9 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 #done{flex:1;align-self:center;height:10px;border-radius:5px;background:var(--cell);overflow:hidden}
 #done i{display:block;height:100%;width:0;background:#fff;transition:width .25s}
 /* one column for each pile, the same on both screens, in the order the piles sit on the table */
-.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+.cols{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+/* a seam after every second column, so that each person can look after a pair */
+.cols::after{content:"";position:absolute;inset:-4px 0;pointer-events:none;--two:calc((100% + 6px)*2/var(--n));background:repeating-linear-gradient(90deg,#0000 0 calc(var(--two) - 4px),var(--soft) 0 calc(var(--two) - 2px),#0000 0 var(--two))}
 #counts{flex:none}
 #counts input{width:100%;height:46px;padding:0;background:var(--cell);border:0;border-radius:10px;font-family:inherit;font-size:clamp(18px,calc(80px/var(--n)),30px);font-weight:700;text-align:center;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #piles{flex:1;min-height:0}
