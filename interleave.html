@@ -45,20 +45,18 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 .pile i{position:absolute;inset:auto 0 0;border-radius:6px 6px 0 0;background:var(--c)}
 #piles i::after{content:"";position:absolute;top:8px;left:50%;width:26px;height:5px;margin-left:-13px;border-block:2px solid var(--bg)}
 #table{flex:1;min-height:0;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:4px;background:none;border-radius:0;width:100%;place-items:stretch}
+#note{flex:none;margin:0;padding:2px 0 8px;font-size:16px;font-weight:600;line-height:1.35;text-align:center;text-wrap:balance}
 .row{border-radius:12px;background:var(--cell);grid-template-rows:minmax(0,1fr);animation:in .25s}
 .row:nth-child(even){background:#241a2f}
 /* numbers are drawn as pictures that shrink to fit, so no font or text size setting can make them spill out of their row */
 .row svg{width:100%;height:100%;fill:var(--c);stroke:none;font-size:72px;font-weight:700;font-variant-numeric:tabular-nums}
 @keyframes in{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.row,#done i{animation:none;transition:none}}
-#small{flex:none;height:clamp(48px,14%,110px);width:100%;background:none;border-radius:0;place-items:stretch}
-#small .pile{cursor:pointer}
 [hidden]{display:none!important}
 </style>
 <div class="top">
   <button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg></button>
   <div id="howmany"><button id="less" aria-label="One pile fewer">−</button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><rect x="4" y="5" width="4" height="13" rx="1"/><rect x="10" y="12" width="4" height="6" rx="1"/><rect x="16" y="9" width="4" height="9" rx="1"/></svg><button id="more" aria-label="One more pile">+</button></div>
-  <button id="recount" aria-label="Change the counts and start again from here"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><rect x="4" y="5" width="4" height="13" rx="1"/><rect x="10" y="12" width="4" height="6" rx="1"/><rect x="16" y="9" width="4" height="9" rx="1"/></svg></button>
   <div id="done"><i></i></div>
   <button id="view"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="in" d="M3 9V3h6M23 3h6v6M29 23v6h-6M9 29H3v-6"/><path class="out" d="M9 3v6H3M29 9h-6V3M23 29v-6h6M3 23h6v6"/><rect class="in out" x="12.500" y="10.500" width="7" height="11" rx="1.500" transform="rotate(45 16 16)"/></svg></button>
   <button id="go" aria-label="Go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button>
@@ -66,7 +64,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 <div id="counts" class="cols"></div>
 <div id="piles" class="cols"></div>
 <button id="table" aria-label="Next five rows" aria-live="polite"></button>
-<button id="small" class="cols" aria-label="Piles after these rows. Change the counts"></button>
+<p id="note">If a pile runs short, stop. Restart Interleave again with any remaining piles and the new deck.</p>
 <style>
 /* number pad: the phone's own keyboard always opens at the foot of the phone, whichever way this page is turned */
 #pad{position:absolute;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,96px));align-content:end;gap:8px;background:var(--bg)}
@@ -83,8 +81,8 @@ input.editing{position:relative;z-index:1;outline:3px solid #fff;outline-offset:
 const $=i=>document.getElementById(i), KEY='draw-merge-2', TURN='draw-merge-turn', MOST=8, ROWS=5, CARD=1.9;   // CARD: px for one bare card on a phone
 const COLORS=['#7cc4ff','#ffa02e','#ffffff','#5fdcae','#f7e463','#f0a3d8','#b7a4ff','#ff8468'];
 // n: cards in each pile. rows: the whole merge, worked out at Go; each row says how many to take from each pile, left to right.
-// page: which five rows are on show. setup: which screen. first: the counts the merge began with.
-let s={n:[120,60],rows:null,page:0,setup:true,first:null}, past=[];
+// page: which five rows are on show. setup: which screen.
+let s={n:[120,60],rows:null,page:0,setup:true}, past=[];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}};
 const go=next=>{past.push(s);past=past.slice(-200);s={...s,...next};draw()};
 const sum=a=>a.reduce((x,y)=>x+y,0);
@@ -141,33 +139,29 @@ function merge(n){
   return rows;
 }
 const shown=()=>s.rows.slice(s.page*ROWS,(s.page+1)*ROWS);
-// what is in each pile once the rows on show are done
-const after=()=>s.n.map((k,p)=>k-sum(s.rows.slice(0,(s.page+1)*ROWS).map(r=>r[p])));
 
 function draw(){
   const set=s.setup, m=s.n.length;
   lay();icon();
   document.body.style.setProperty('--n',m);
   for(const i of['howmany','go','counts','piles'])$(i).hidden=!set;
-  for(const i of['recount','done','table','small'])$(i).hidden=set;
+  for(const i of['done','table'])$(i).hidden=set;
   $('back').disabled=!past.length;
+  // after an honest miscount, a few cards can remain, which shows once a pile is nearly used up
+  $('note').hidden=set||!s.n.some((g,p)=>g&&g-sum(s.rows.slice(0,(s.page+1)*ROWS).map(r=>r[p]))<6);
   if(set){
     $('less').disabled=m<3;$('more').disabled=m>=MOST;
     $('go').disabled=s.n.filter(k=>k).length<2;
     if($('piles').children.length!==m)build(m);
     size();
   }else{
-    const rows=shown(), left=after(), wide=Math.max(1,...rows.flat().map(k=>String(k).length)), w=[0,64,104,150,196][wide]||240;
+    const rows=shown(), wide=Math.max(1,...rows.flat().map(k=>String(k).length)), w=[0,64,104,150,196][wide]||240;
     $('table').replaceChildren(...rows.map(r=>{
       const d=document.createElement('span');d.className='row cols';
       d.innerHTML=r.map((k,p)=>`<svg viewBox="0 0 ${w} 80" style="--c:${COLORS[p]}"><text x="${w/2}" y="66" text-anchor="middle">${k||''}</text></svg>`).join('');
       return d;
     }));
-    const h=$('small').clientHeight, big=Math.max(...s.n);
-    $('small').replaceChildren(...left.map((k,p)=>{
-      const d=document.createElement('span'),i=document.createElement('i');d.className='pile';d.style.setProperty('--c',COLORS[p]);i.style.height=(k?Math.max(2,h*k/big):0)+'px';d.append(i);return d;
-    }));
-    $('done').firstChild.style.width=100*(1-sum(left)/sum(s.n))+'%';
+    $('done').firstChild.style.width=100*sum(s.rows.slice(0,(s.page+1)*ROWS).flat())/sum(s.rows.flat())+'%';
   }
   pad.paint();save();
 }
@@ -181,8 +175,7 @@ function size(){
     const c=$('counts').children[p];if(+c.value!==k||c.value==='')c.value=k;
   });
 }
-// a changed count starts a new merge from here
-const count=(p,k)=>{s.n=s.n.map((x,i)=>i===p?k:x);s.rows=null};
+const count=(p,k)=>{s.n=s.n.map((x,i)=>i===p?k:x)};
 function build(m){
   $('counts').replaceChildren(...s.n.map((k,p)=>{
     const c=document.createElement('input');c.type='button';c.style.color=COLORS[p];c.setAttribute('aria-label','Cards in pile '+(p+1));
@@ -203,25 +196,12 @@ function build(m){
     return d;
   }));
 }
-$('more').onclick=()=>go({n:[...s.n,s.n.at(-1)],rows:null});
-$('less').onclick=()=>go({n:s.n.slice(0,-1),rows:null});
-$('go').onclick=()=>{
-  if(s.rows)go({setup:false,page:s.page+1,n:s.full});   // counts left alone: carry on where the merge was
-  else go({setup:false,rows:merge(s.n),page:0,first:s.first||s.n});
-  awake();
-};
-// table screen: tap the table for the next rows, or the small piles to correct the counts
+$('more').onclick=()=>go({n:[...s.n,s.n.at(-1)]});
+$('less').onclick=()=>go({n:s.n.slice(0,-1)});
+$('go').onclick=()=>{go({setup:false,rows:merge(s.n),page:0});awake()};
 const more=()=>(s.page+1)*ROWS<s.rows.length;
-$('table').onclick=()=>{
-  if(more())go({page:s.page+1});
-  else go({setup:true,n:s.first,rows:null,first:null});   // done: ready for next time
-  awake();
-};
-$('small').onclick=$('recount').onclick=()=>{
-  const k=after();
-  if(more())go({setup:true,full:s.n,n:k});
-  else go({setup:true,n:s.first,rows:null,first:null});
-};
+// table screen: tap the table for the next rows
+$('table').onclick=()=>{if(more())go({page:s.page+1});else go({setup:true});awake()};   // done: ready for next time
 $('back').onclick=()=>{if(past.length){s=past.pop();draw()}};
 
 // turn: quarter turns clockwise, 0 to 3. The whole page is turned, whatever the phone's own auto-rotate does.
@@ -263,7 +243,7 @@ document.addEventListener('fullscreenchange',()=>{lay();icon();draw()});
 try{const k=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(k?.n)&&k.n.length>1&&k.n.length<=MOST&&(k.setup||Array.isArray(k.rows)))s=k}catch{}
 // Grid, Scatter and Split send their card counts in the address. They are used once and then taken out, so reloading keeps the work done since.
 const came=location.search.match(/[?&]cards=([\d,]+)/)?.[1].split(',').map(Number);
-if(came){past.push(s);s={n:came.length>1?came:[...came,0],rows:null,page:0,setup:true,first:null};history.replaceState(null,'',location.href.replace(/[?&]cards=[\d,]+/,''))}
+if(came){past.push(s);s={n:came.length>1?came:[...came,0],rows:null,page:0,setup:true};history.replaceState(null,'',location.href.replace(/[?&]cards=[\d,]+/,''))}
 draw();
 }
 </script>
