@@ -39,7 +39,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 /* a seam after every second column, so that each person can look after a pair */
 .cols::after{content:"";position:absolute;inset:-4px 0;pointer-events:none;--two:calc((100% + 6px)*2/var(--n));background:repeating-linear-gradient(90deg,#0000 0 calc(var(--two) - 4px),var(--soft) 0 calc(var(--two) - 2px),#0000 0 var(--two))}
 #counts{flex:none}
-#counts input{width:100%;height:46px;padding:0;background:var(--cell);border:0;border-radius:10px;font-family:inherit;font-size:clamp(18px,calc(80px/var(--n)),30px);font-weight:700;text-align:center;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#counts input{width:100%;height:46px;padding:0 clamp(0px,calc(40px/var(--n) - 5px),8px);background:var(--cell);border:0;border-radius:10px;font-family:inherit;font-size:clamp(11px,calc(64px/var(--n)),24px);line-height:1.05;white-space:normal;font-weight:700;text-align:center;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #piles{flex:1;min-height:0}
 .pile{position:relative;touch-action:none;cursor:ns-resize}
 .pile i{position:absolute;inset:auto 0 0;border-radius:6px 6px 0 0;background:var(--c)}
@@ -52,6 +52,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 .row svg{width:100%;height:100%;fill:var(--c);stroke:none;font-size:72px;font-weight:700;font-variant-numeric:tabular-nums}
 @keyframes in{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.row,#done i{animation:none;transition:none}}
+#cal{flex:none;margin:0;display:flex;justify-content:center;align-items:center;gap:8px;font-size:16px;font-weight:600}
+#cal input{width:72px;height:40px;padding:0;background:var(--cell);border:0;border-radius:10px;color:#fff;font-family:inherit;font-size:18px;font-weight:700;cursor:pointer}
 [hidden]{display:none!important}
 </style>
 <div class="top">
@@ -61,7 +63,10 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   <button id="view"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="in" d="M3 9V3h6M23 3h6v6M29 23v6h-6M9 29H3v-6"/><path class="out" d="M9 3v6H3M29 9h-6V3M23 29v-6h6M3 23h6v6"/><rect class="in out" x="12.500" y="10.500" width="7" height="11" rx="1.500" transform="rotate(45 16 16)"/></svg></button>
   <button id="go" aria-label="Go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button>
 </div>
+<div id="enter" style="display:contents">
+<p id="cal"><input type="button" aria-label="Cards you counted"> cards weigh <input type="button" aria-label="What they weigh"></p>
 <div id="counts" class="cols"></div>
+</div>
 <div id="piles" class="cols"></div>
 <button id="table" aria-label="Next five rows" aria-live="polite"></button>
 <p id="note">If a pile runs short, stop. Restart Interleave again with any remaining piles and the new deck.</p>
@@ -78,20 +83,22 @@ input.editing{position:relative;z-index:1;outline:3px solid #fff;outline-offset:
 <div id="pad" hidden></div>
 <script>
 {
-const $=i=>document.getElementById(i), KEY='draw-merge-2', TURN='draw-merge-turn', MOST=8, ROWS=5, CARD=1.9;   // CARD: px for one bare card on a phone
+const $=i=>document.getElementById(i), KEY='draw-merge-3', TURN='draw-merge-turn', MOST=8, ROWS=5, CARD=1.9;   // CARD: px for one bare card on a phone
 const COLORS=['#7cc4ff','#ffa02e','#ffffff','#5fdcae','#f7e463','#f0a3d8','#b7a4ff','#ff8468'];
-// n: cards in each pile. rows: the whole merge, worked out at Go; each row says how many to take from each pile, left to right.
+// n: the size of each pile. rows: the whole merge, worked out at Go; each row says how many to take from each pile, left to right.
 // page: which five rows are on show. setup: which screen.
-let s={n:[120,60],rows:null,page:0,setup:true}, past=[];
+// n is in grams, and the rows are in cards. cal: this many cards weigh this many grams.
+// sent: card counts that came from another page, until they're typed over.
+let s={n:[120,60],rows:null,page:0,setup:true,cal:[100,100],sent:[]}, past=[];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}};
 const go=next=>{past.push(s);past=past.slice(-200);s={...s,...next};draw()};
 const sum=a=>a.reduce((x,y)=>x+y,0);
 
 // The page's own number pad, for the counts inside `area`. It opens just below them, so tapping another count moves on to that one.
 const pad=(()=>{
-  const el=$('pad');let area,at=null,text='',typed=false;
+  const el=$('pad');let area,at=null,text='',typed=false;   // it opens below the row that holds the number
   const paint=()=>{if(at){at.value=text;at.classList.toggle('old',!typed)}};
-  const place=()=>{if(at){const b=document.body,p=getComputedStyle(b);el.style.cssText=`top:${area.offsetTop+area.offsetHeight+4}px;left:0;right:0;bottom:0;padding:4px ${p.paddingRight} max(8px,${p.paddingBottom}) ${p.paddingLeft}`}};
+  const place=()=>{if(at){const b=document.body,p=getComputedStyle(b);el.style.cssText=`top:${at.parentNode.offsetTop+at.parentNode.offsetHeight+4}px;left:0;right:0;bottom:0;padding:4px ${p.paddingRight} max(8px,${p.paddingBottom}) ${p.paddingLeft}`}};
   function close(keepIt){
     if(!at)return;
     const i=at,old=i.dataset.old;at=null;el.hidden=true;i.classList.remove('editing','old');
@@ -140,25 +147,38 @@ function merge(n){
 }
 const shown=()=>s.rows.slice(s.page*ROWS,(s.page+1)*ROWS);
 
+const cards=g=>Math.min(9999,Math.round(g*s.cal[0]/s.cal[1]));
+const grams=k=>Math.round(k*s.cal[1]/s.cal[0]);
+// More than 20 cards: quicker to weigh as they come off the pile than to count.
+const heavy=k=>k>20&&s.cal[0]!==s.cal[1];
+// A pile's weight, and how many cards off that could be when both weights are rounded to the last digit.
+// At 1 g a card these are counts, not weights, so there's nothing to add.
+function label(g){
+  const[c,w]=s.cal, x=g*c/w, off=Math.ceil(Math.max((g+.5)*c/(w-.5)-x,x-(g-.5)*c/(w+.5)));
+  return g+'\u00a0g'+(g&&c!==w?` ±${off}\u00a0card${off>1?'s':''}`:'');
+}
+
 function draw(){
   const set=s.setup, m=s.n.length;
   lay();icon();
   document.body.style.setProperty('--n',m);
   for(const i of['howmany','go','counts','piles'])$(i).hidden=!set;
+  $('cal').hidden=!set;
   for(const i of['done','table'])$(i).hidden=set;
   $('back').disabled=!past.length;
   // after an honest miscount, a few cards can remain, which shows once a pile is nearly used up
-  $('note').hidden=set||!s.n.some((g,p)=>g&&g-sum(s.rows.slice(0,(s.page+1)*ROWS).map(r=>r[p]))<6);
+  $('note').hidden=set||!s.n.some((g,p)=>cards(g)&&cards(g)-sum(s.rows.slice(0,(s.page+1)*ROWS).map(r=>r[p]))<6);
   if(set){
     $('less').disabled=m<3;$('more').disabled=m>=MOST;
-    $('go').disabled=s.n.filter(k=>k).length<2;
+    $('go').disabled=s.n.filter(g=>cards(g)).length<2;
     if($('piles').children.length!==m)build(m);
+    const[c,w]=$('cal').querySelectorAll('input');c.value=s.cal[0];w.value=s.cal[1]+' g';
     size();
   }else{
-    const rows=shown(), wide=Math.max(1,...rows.flat().map(k=>String(k).length)), w=[0,64,104,150,196][wide]||240;
+    const rows=shown(), wide=Math.max(1,...rows.flat().map(k=>heavy(k)?String(grams(k)).length+1:String(k).length)), w=[0,64,104,150,196][wide]||240;
     $('table').replaceChildren(...rows.map(r=>{
       const d=document.createElement('span');d.className='row cols';
-      d.innerHTML=r.map((k,p)=>`<svg viewBox="0 0 ${w} 80" style="--c:${COLORS[p]}"><text x="${w/2}" y="66" text-anchor="middle">${k||''}</text></svg>`).join('');
+      d.innerHTML=r.map((k,p)=>`<svg viewBox="0 0 ${w} 80" style="--c:${COLORS[p]}"><text x="${w/2}" y="66" text-anchor="middle">${heavy(k)?grams(k)+'<tspan dx="8" font-size="40">g</tspan>':k||''}</text></svg>`).join('');
       return d;
     }));
     $('done').firstChild.style.width=100*sum(s.rows.slice(0,(s.page+1)*ROWS).flat())/sum(s.rows.flat())+'%';
@@ -169,17 +189,17 @@ function draw(){
 // setup screen: drag a pile level with the real one, or tap its count to type it
 let scale=CARD;
 function size(){
-  scale=Math.min(CARD,$('piles').clientHeight/Math.max(...s.n,1));
+  scale=Math.min(CARD*s.cal[0]/s.cal[1],$('piles').clientHeight/Math.max(...s.n,1));
   s.n.forEach((k,p)=>{
     const d=$('piles').children[p];d.firstChild.style.height=Math.max(3,k*scale)+'px';d.setAttribute('aria-valuenow',k);
-    const c=$('counts').children[p];if(+c.value!==k||c.value==='')c.value=k;
+    $('counts').children[p].value=label(k);
   });
 }
-const count=(p,k)=>{s.n=s.n.map((x,i)=>i===p?k:x)};
+const count=(p,k)=>{s.n=s.n.map((x,i)=>i===p?k:x);s.sent=s.sent.map((x,i)=>i===p?0:x)};
 function build(m){
   $('counts').replaceChildren(...s.n.map((k,p)=>{
-    const c=document.createElement('input');c.type='button';c.style.color=COLORS[p];c.setAttribute('aria-label','Cards in pile '+(p+1));
-    c.onchange=()=>{count(p,Math.min(9999,Math.max(0,Math.round(+c.value)||0)));draw()};
+    const c=document.createElement('input');c.type='button';c.style.color=COLORS[p];c.setAttribute('aria-label','Grams in pile '+(p+1));
+    c.onchange=()=>{count(p,parseInt(c.value)||0);draw()};
     return c;
   }));
   $('piles').replaceChildren(...s.n.map((k,p)=>{
@@ -188,7 +208,7 @@ function build(m){
     let by=0;   // the scale stays put during a drag
     const put=e=>{
       const r=d.getBoundingClientRect(), up=[r.bottom-e.clientY,e.clientX-r.left,e.clientY-r.top,r.right-e.clientX][turn], h=d.clientHeight, k=Math.round(Math.min(h,Math.max(0,up))/by);
-      if(k!==s.n[p]){count(p,k);d.firstChild.style.height=Math.max(3,k*by)+'px';$('counts').children[p].value=k}
+      if(k!==s.n[p]){count(p,k);d.firstChild.style.height=Math.max(3,k*by)+'px';$('counts').children[p].value=label(k)}
     };
     d.onpointerdown=e=>{if(by)return;by=scale;try{d.setPointerCapture(e.pointerId)}catch{}put(e)};
     d.onpointermove=e=>{if(by)put(e)};
@@ -198,7 +218,8 @@ function build(m){
 }
 $('more').onclick=()=>go({n:[...s.n,s.n.at(-1)]});
 $('less').onclick=()=>go({n:s.n.slice(0,-1)});
-$('go').onclick=()=>{go({setup:false,rows:merge(s.n),page:0});awake()};
+$('cal').querySelectorAll('input').forEach((c,i)=>c.onchange=()=>{s.cal=s.cal.map((x,j)=>j===i?parseInt(c.value)||x:x);s.n=s.n.map((g,p)=>s.sent[p]?grams(s.sent[p]):g);draw()});
+$('go').onclick=()=>{go({setup:false,rows:merge(s.n.map(g=>cards(g))),page:0});awake()};
 const more=()=>(s.page+1)*ROWS<s.rows.length;
 // table screen: tap the table for the next rows
 $('table').onclick=()=>{if(more())go({page:s.page+1});else go({setup:true});awake()};   // done: ready for next time
@@ -214,7 +235,7 @@ function lay(){
 }
 function rotate(by){turn=(turn+by)%4;try{localStorage.setItem(TURN,turn)}catch{}lay();icon();draw()}
 addEventListener('resize',()=>{lay();draw();pad.place()});
-pad.on($('counts'));
+pad.on($('enter'));
 
 // keep the screen on where the browser allows it, since both hands are busy
 let lock=null;
@@ -240,10 +261,10 @@ $('view').onclick=async()=>{
 };
 document.addEventListener('fullscreenchange',()=>{lay();icon();draw()});
 
-try{const k=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(k?.n)&&k.n.length>1&&k.n.length<=MOST&&(k.setup||Array.isArray(k.rows)))s=k}catch{}
+try{const k=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(k?.n)&&k.n.length>1&&k.n.length<=MOST&&(k.setup||Array.isArray(k.rows)))s={...s,...k}}catch{}
 // Grid, Scatter and Split send their card counts in the address. They are used once and then taken out, so reloading keeps the work done since.
 const came=location.search.match(/[?&]cards=([\d,]+)/)?.[1].split(',').map(Number);
-if(came){past.push(s);s={n:came.length>1?came:[...came,0],rows:null,page:0,setup:true};history.replaceState(null,'',location.href.replace(/[?&]cards=[\d,]+/,''))}
+if(came){past.push(s);s={...s,n:(came.length>1?came:[...came,0]).map(grams),sent:came,rows:null,page:0,setup:true};history.replaceState(null,'',location.href.replace(/[?&]cards=[\d,]+/,''))}
 draw();
 }
 </script>
